@@ -158,3 +158,29 @@ engagement.
 - Editorial content ownership: who writes sweet-spot guides, and in what
   format (in-app vs. web link)?
 - Should goal-setting live in the feed or the wallet tab?
+
+
+## Agent-assisted publishing pipeline
+
+Decided direction (2026-12-19): an agent does the legwork, a human approves on mobile, then the item goes to users. The agent never publishes.
+
+1. **Sources.** The maintainer gives the agent an allowlist of sources: official program/bank offer pages and RSS feeds; trusted third-party coverage for discovery only, never as source of truth. The agent checks them on a schedule (daily is enough for this volume).
+2. **Agent crunching.** For each new or changed item the agent extracts structured fields (program, type, amount/ratio, eligibility, targeted flag, deadlines by kind, source URL), writes the brief in original words, dedupes against existing items by `story_key` (same story = update, not duplicate), and flags uncertainties (ambiguous date, missing eligibility, conflicting numbers). Every extracted number/date must cite the source text it came from. Output is saved to Supabase as `draft`, invisible to users.
+3. **Mobile review.** An editor-only section in the app, gated by an editor role, shows the draft queue as cards previewed exactly as users will see them (brief + detail), with the source link one tap away and uncertainty flags highlighted. Actions: Approve, Edit (inline), Reject. Mobile review keeps the daily habit to a couple of minutes.
+4. **Publish and notify.** Approval flips status to `published` in one transaction (item + providers + deadlines + editorial audit event); apps pick it up on next fetch. Notification only if needed and privacy-preserving: a generic new-items push matched locally against held programs, or a local notification after fetch when an item matches a held program/deadline. The server never learns who holds what.
+
+Guardrails: human approval always; original summaries only, never copied article text; respect source terms (official pages/RSS, reasonable check frequency, no scraping behind logins); write credentials only with maintainers/CI, never in the app.
+
+Expected effect: review effort drops from roughly 20 minutes per item (manual) to 1–2 minutes per item (approve/edit), making a sustained cadence realistic for a small maintainer team.
+
+### Editor section and gating
+
+The review UI is a hidden editor section in the same app (not a separate admin app), reusing the exact feed components users see. It must be gated in depth so that accidentally shipping it to everyone is harmless:
+
+1. **Server-side editor allowlist (the real gate).** An `editors` table in Supabase holds allowed editor emails. On Google sign-in, the verified email is checked against the allowlist; after first sign-in the Supabase `user_id` is bound and checked thereafter. Draft reads and approve/publish RPCs enforce editor status in RLS/functions, so a non-editor sees an empty queue and publish calls are rejected by Postgres itself. Adding/removing an editor is one row change with instant revocation.
+2. **Remote feature flag, default off.** The editor section is behind a server-driven flag enabled only for editor accounts; flipping it off remotely hides the section for everyone without an app release (kill switch).
+3. **Build-time exclusion (recommended while the editor team is tiny).** Editor screens may be excluded from production/store builds via a build flag and included only in internal/TestFlight builds, so the code is not in the store binary at all.
+4. **Biometric/PIN unlock** before approve actions, protecting against a stolen unlocked phone.
+5. **Tests and audit.** Automated tests assert non-editors cannot read drafts or publish and the section is hidden without the role; every editorial action is logged to `feed_editorial_events`, with alerting on unexpected publishers.
+
+Worst case if the section ships to everyone by mistake: an empty hidden section — embarrassing, not dangerous.
