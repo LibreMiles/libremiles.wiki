@@ -1,71 +1,50 @@
 # Testing Strategy
 
-Status: decided direction, 20 Dec 2026. Not yet implemented beyond existing unit tests.
+Start with the failures that could expose another user's data, overwrite a good Wallet balance, publish a private draft, or prevent an upgrade. Keep broad coverage in fast tests and reserve native runs for behavior that needs a device. Use synthetic data, free/open-source tooling, and no production credentials or real member data in test fixtures, logs, screenshots, or CI artifacts.
 
-## Current state
+## What runs today
 
-- 104 unit tests passing (verified 19 Dec 2026), hand-rolled runner: `tsc` compile + `node --test`.
-- 10 test files covering wallet logic, Google auth, auth handoff, cloud wallet, debug-log redaction, partner balance observation, and provider parsers (Accor, Air India via partner observation, IndiGo, KrisFlyer, Marriott).
-- CI runs typecheck + unit tests. CodeQL, Dependabot, secret scanning enabled 20 Dec 2026.
-- Gaps: no component tests, no E2E, no coverage, no lint gate (issue #20), no RLS tests.
-
-## Principles
-
-1. Test what must never break first: parser correctness, member-mismatch rejection, RLS user isolation, expiry date precision, cloud-wallet revision/tombstone sync.
-2. Pyramid shape: many unit tests, fewer component tests, thin E2E.
-3. Synthetic data only. Sanitised fixtures may be committed; real balances, member IDs, credentials, cookies never enter the repo.
-4. Free/open-source tooling only; no paid testing services.
-5. Coverage as ratchet on changed files, not vanity targets.
-
-## Layers and tools
-
-| Layer | Tool | Covers |
+| Check | Status | What a pass proves |
 |---|---|---|
-| Unit / logic | Vitest | Wallet logic, expiry engine, provider parsers, cloud sync, auth helpers |
-| Component | React Native Testing Library | Screen states (empty/loaded/error), validation, accessibility labels, editor flows |
-| Database / RLS | pgTAP with Supabase local | User isolation, editor allowlist gating, RPC rules, feed read functions |
-| E2E | Maestro | Critical app flows on emulator/device (YAML, accessibility-tree driven) |
-| Static | TypeScript, Biome or ESLint, CodeQL | Types, lint/format, security scanning |
-| Visual | Screenshot diffs from design screens | Light/dark regressions |
+| [Mobile CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/mobile.yml) | Runs on matching PRs | Expo dependency compatibility, TypeScript, `node:test` logic tests, and iOS/Android/web bundle export. It does not install an app or run a database suite. |
+| [Design CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/design.yml) | Runs on matching PRs | Playwright checks the design gallery and demo flows in Chromium, not the native app. |
+| [Handbook CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/deploy-docs.yml) | Runs on matching PRs | Documentation builds and the handbook smoke checks run. |
+| [Feed SQL fixture and browser smoke](https://github.com/LibreMiles/libremiles/blob/main/docs/feed-publish-backend.md) | Runnable locally | The isolated SQL fixture exercises the Feed migration against PGlite; the Expo web smoke uses synthetic Auth and transport. Neither proves real Supabase Auth, PostgREST, or native behavior. |
+| [Full-stack Feed smoke](https://github.com/LibreMiles/libremiles/blob/main/docs/feed-publish-backend.md#full-stack-smoke-test-disposable-local-supabase-only) | Manual, disposable local Supabase | Checks the actual local API, Auth, and access boundaries. This is not hosted staging or physical-device evidence. |
+| Dedicated database CI, component tests, native smoke automation, and [lint/format CI](https://github.com/LibreMiles/libremiles/issues/20) | Planned | Do not count these as required checks until they run and are enforced. |
 
-Notes:
-- Vitest replaces the hand-rolled `tsc` + `node --test` runner: faster, TypeScript/ESM native, coverage built in.
-- RNTL pairing: if Vitest component setup proves painful, Jest + RNTL for components only is the fallback; avoid two runners if possible.
-- Maestro is the mobile equivalent of Playwright (which is web-only). Playwright joins only if a web dashboard is built.
-- Detox/Appium rejected: heavier and flakier for this team size.
+Start locally with `make mobile-typecheck`, `make mobile-test-unit`, and `make docs-test` as relevant. If a check did not run, record **not run**, **skipped**, or **blocked**, rather than **passed**.
 
-## Coverage targets
+## First priority: database CI
 
-- Pure logic and parsers: 90%+
-- Screens via behaviour tests: ~70%
-- E2E: 5–8 critical flows only (guest mode, manual add, expiry view, sign-in, sync happy path with fixture data)
-- CI gate: coverage on changed files must not drop.
+Add a required PR job for changes to migrations, database configuration, RPCs, or the clients that call them. Run it against a disposable, version-pinned local Supabase stack with synthetic users and no hosted credentials. Use the same test entry point locally and in CI. Have the required check explicitly report why it skipped an unrelated change; it must not silently skip a database change.
 
-## Parser fixture rules
+- **Migrations:** Apply the checked-in history from an empty database. Separately upgrade from the last deployed schema (once one exists), with synthetic rows that must survive. Include required extensions and verify the intended failure when a prerequisite such as Cron is absent, where applicable.
+- **Wallet:** Test isolation with two users and an anonymous request. Verify restore/relaunch, reconnect with out-of-order partner observations, revision conflicts, deletion without resurrection, and preservation of month-only versus exact-day expiry. Verify that deleting one account leaves the other account's data intact.
+- **Feed:** A Reporter can create a private draft but cannot approve or publish it. Only an authorized Editor can publish the current revision. An anonymous reader and a normal signed-in reader see nothing before approval; role removal stops future editorial actions. Cover rejection and corrections in the existing suite.
+- **Partner sync status, if shipped:** Bind each submission to its original session and test an account switch while sync is running. If the five-account threshold is adopted, check four versus five distinct accounts and ensure repeat reports from one account do not increase the count. Verify the public output contains only the intended aggregate and that account deletion follows the retention policy.
+- **Use both test layers:** Inspect stored role grants directly and use pgTAP or equivalent for SQL behavior. Then verify the important permissions over Auth/PostgREST using ordinary client sessions, not a superuser or service-role client.
 
-- Every provider adapter ships sanitised HTML/JSON fixtures with golden tests.
-- A parser change without a fixture update fails review.
-- Fixtures must contain synthetic balances/member IDs only.
+## App tests and fixture rules
 
-## CI shape
+- **Unit and parser tests:** Keep the current `node:test` runner. Make test discovery automatic so a new test file cannot be omitted from the manually maintained list. Require a regression test for behavior changes. For provider parsers, add or update a sanitized fixture when the input or expected behavior changes; explain when an existing fixture already covers it. Cover a valid page, missing or changed layout, member mismatch, and ambiguous expiry precision where relevant.
+- **Component tests:** Start with behavior, not a screen-coverage percentage. Use React Native Testing Library for loading/error/retry, Wallet preservation after a failed sync, and Feed Editor permissions and review states. Choose a compatible component runner after a small trial; a unit-runner migration is not a prerequisite.
+- **Native smoke:** Start with a small Maestro suite: guest/manual Wallet entry, the expiry view, sign-in and restore, and fixture-based sync success plus failure that preserves the previous balance. Run on Android emulator nightly once stable. Keep live airline sign-ins out of unattended CI. Use manual iOS testing until native automation earns its maintenance cost.
+- **Visual and accessibility:** Keep light/dark screenshots as evidence of layout, not of interaction or accessibility. Use large text and VoiceOver/TalkBack for the release checks. Add a changed-code coverage ratchet only after coverage reporting is reproducible.
 
-- On PR (target under 5 minutes): typecheck, lint, unit, component, RLS tests against local Supabase.
-- Nightly: Maestro E2E on Android emulator, visual regression.
-- Per release: manual device matrix — low-end Android, iPhone, large text, VoiceOver/TalkBack pass.
-- iOS E2E via TestFlight/manual until public beta.
+## Release checklist
+
+Test a release-mode candidate against **separate staging**, using synthetic Wallet data and approved test accounts. Do not use production as staging. Test each platform being shipped:
+
+- **iPhone:** Install the native candidate; verify Google sign-in, Wallet restore after relaunch, and a VoiceOver/large-text pass.
+- **Android:** Install the APK on a real phone; verify upgrade from a prior build with the same signing identity without losing Wallet data. Check the intended signing certificate before public distribution and run a TalkBack/large-text pass.
+- **Changed features:** Smoke-test guest and signed-in entry, Wallet and Feed as applicable, and one offline/reconnect path. Run the actual migration and API suite before promoting a backend change.
+
+Record the commit or tag, build/artifact, device and OS, backend, flows exercised, and result. Label simulator, emulator, browser fixture, local Supabase, and hosted staging evidence separately. A successful bundle export is not a device pass. Do not publish a platform or backend change with an applicable release check still unverified.
 
 ## Rollout order
 
-1. Vitest migration (keep existing 104 tests green).
-2. RLS tests for wallet tables and RPCs.
-3. RNTL for top 5 screens.
-4. Maestro smoke flows.
-5. Coverage ratchet gate in CI.
-
-Each step is roughly one PR. Related: issue #10 (sync health/parser resilience), issue #20 (lint gate).
-
-## Open decisions
-
-- Biome vs ESLint + Prettier.
-- Vitest-only vs Jest for components.
-- When to add iOS E2E automation.
+1. Wire the existing SQL suite into CI, then add disposable Supabase API and migration checks around the highest-risk Wallet, Feed, and partner-status boundaries.
+2. Add targeted component tests and fix unit-test discovery. Track lint/format separately in [#20](https://github.com/LibreMiles/libremiles/issues/20).
+3. Add the small native smoke suite. Use the manual release checklist in the meantime.
+4. Revisit test-runner consolidation and coverage thresholds only if they solve a measured problem.
