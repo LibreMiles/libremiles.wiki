@@ -8,7 +8,7 @@ Start with the failures that could expose another user's data, overwrite a good 
 |---|---|---|
 | [Mobile CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/mobile.yml) | Runs on matching PRs | Expo dependency compatibility, TypeScript, `node:test` logic tests, and iOS/Android/web bundle export. It does not install an app or run a database suite. |
 | [Design CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/design.yml) | Runs on matching PRs | Playwright checks the design gallery and demo flows in Chromium, not the native app. |
-| [Handbook CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/deploy-docs.yml) | Runs on matching PRs | Documentation builds and the handbook smoke checks run. |
+| [Handbook CI](https://github.com/LibreMiles/libremiles/blob/main/.github/workflows/deploy-docs.yml) | Runs on matching PRs | The handbook builds. The separate `make docs-test` smoke suite is runnable locally. |
 | [Feed SQL fixture and browser smoke](https://github.com/LibreMiles/libremiles/blob/main/docs/feed-publish-backend.md) | Runnable locally | The isolated SQL fixture exercises the Feed migration against PGlite; the Expo web smoke uses synthetic Auth and transport. Neither proves real Supabase Auth, PostgREST, or native behavior. |
 | [Full-stack Feed smoke](https://github.com/LibreMiles/libremiles/blob/main/docs/feed-publish-backend.md#full-stack-smoke-test-disposable-local-supabase-only) | Manual, disposable local Supabase | Checks the actual local API, Auth, and access boundaries. This is not hosted staging or physical-device evidence. |
 | Dedicated database CI, component tests, native smoke automation, and [lint/format CI](https://github.com/LibreMiles/libremiles/issues/20) | Planned | Do not count these as required checks until they run and are enforced. |
@@ -44,7 +44,7 @@ Record the commit or tag, build/artifact, device and OS, backend, flows exercise
 
 ## Rollout order
 
-1. Wire the existing SQL suite into CI, then add disposable Supabase API and migration checks around the highest-risk Wallet, Feed, and partner-status boundaries.
+1. Wire the existing Feed SQL fixture into CI. Run the partner-status SQL suite with [its PR](https://github.com/LibreMiles/libremiles/pull/40) before merge. Add disposable Supabase API and migration checks around the highest-risk Wallet, Feed, and partner-status boundaries.
 2. Add targeted component tests and fix unit-test discovery. Track lint/format separately in [#20](https://github.com/LibreMiles/libremiles/issues/20).
 3. Add the small native smoke suite. Use the manual release checklist in the meantime.
 4. Revisit test-runner consolidation and coverage thresholds only if they solve a measured problem.
