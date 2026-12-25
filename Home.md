@@ -6,6 +6,7 @@ Welcome to the libremiles wiki!
 
 - [LIP-4 Design Improvements \[IN-PROGRESS\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%904-Design-Improvements-%5BIN%E2%80%90PROGRESS%5D)
 - [LIP-6 Testing Strategy \[IN-PROGRESS\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%906-Testing-Strategy-%5BIN%E2%80%90PROGRESS%5D)
+- [LIP-8 Android Launch \[IN-PROGRESS\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%908-Android-Launch-%5BIN%E2%80%90PROGRESS%5D)
 
 ### Proposed/TODO
 
