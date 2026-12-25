@@ -2,6 +2,8 @@
 
 This page records the design for extending partner sessions and keeping partner data in sync automatically, within strict privacy and terms-of-service boundaries.
 
+[LIP-9: Sync All](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%909-Sync-All-%5BPROPOSED%5D) proposes the user-triggered Wallet refresh queue first. This proposal covers opt-in automatic triggers and session retention; it can reuse the same queue later.
+
 ## How sessions persist
 
 - Cookies persist in the WebView cookie store. They stay where the partner site set them, on the user's device.

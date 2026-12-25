@@ -12,6 +12,7 @@ Welcome to the libremiles wiki!
 
 - [LIP-3 Funding \[PROPOSED\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%903-Funding-%5BPROPOSED%5D)
 - [LIP-7 Session Extension and Auto Sync \[PROPOSED\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%907-Session-Extension-and-Auto-Sync-%5BPROPOSED%5D)
+- [LIP-9 Sync All \[PROPOSED\]](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%909-Sync-All-%5BPROPOSED%5D)
 
 ### Done
 
