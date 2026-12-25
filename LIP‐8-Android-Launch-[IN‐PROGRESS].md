@@ -1,6 +1,6 @@
 # LIP-8 Android Launch [IN-PROGRESS]
 
-- **Status:** In progress
+- **Status:** In progress · next implementation priority · beta not published
 - **Created:** 25 December 2026
 - **Owner:** Ashish Patel
 - **Scope:** First public Android beta through GitHub Releases, launch readiness, announcement, tester feedback, and follow-up distribution decisions
@@ -10,7 +10,7 @@
 
 LibreMiles will launch first as a free Android beta distributed as a signed APK attached to a published GitHub Release. The first published release is the real beta launch: it must give users a downloadable, installable, upgradeable build; deploy the production backend changes tied to that release; and switch public messaging from “coming soon” to a clear invitation for Android beta testers.
 
-The goal is not a large launch. The goal is to get the first 20 genuine Indian points-and-miles users to install LibreMiles, try adding or syncing an account, and report what works, what breaks, and which programmes they need next.
+The goal is not a large launch. The goal is to get the first 20 genuine Indian points-and-miles users to install LibreMiles, try adding a manual account and tracking its balance and expiry, and report what works, what breaks, and which programmes they need next.
 
 ## Why now
 
@@ -26,13 +26,16 @@ GitHub Releases is the initial distribution channel because it is free, fits the
 
 As checked on 25 December 2026:
 
-- Android APK release support was added in PR #49 and merged on 24 December 2026.
-- `docs/android-release.md` documents the intended release flow, signing setup, public build configuration, checksum, and installation steps.
-- `.github/workflows/release-apk.yml` is still missing because the GitHub App used to prepare PR #49 lacked workflow-file permission; it must be created through an authorised route.
-- Releases v0.1.1 through v0.1.5 exist only as drafts. No release has been published and no public APK is downloadable yet.
-- Permanent Android signing secrets and production public build variables must be confirmed before the first public APK. Without signing secrets, the documented fallback is a debug-signed APK, which would prevent clean in-place upgrades to later release-signed builds.
-- Publishing a release is also the production deployment gate for Supabase changes. The first published release therefore needs backend verification, not only APK verification.
-- Public copy still broadly says LibreMiles is coming soon to iOS and Android. It must not claim Android availability until the APK is published and tested.
+- **Product blocker:** after [PR #66](https://github.com/LibreMiles/libremiles/pull/66), named partner setup is iOS-only, and the custom manual Add account button cannot open its editor in the current Android code. This is a code-inspection finding, not a native test result. Guest demo data and restoring an existing wallet do not let a new Android user add their first account.
+- **Release blocker:** the [manual release workflow](https://github.com/LibreMiles/libremiles/pull/58) is on main, but the [last manual dispatch](https://github.com/LibreMiles/libremiles/actions/runs/51771503627) could not push the version-bump branch. No GitHub Release or public APK has been published. The workflow runs smoke on the exact merged version commit and creates a draft only after success. It does **not** build or attach the APK; the [Android release runbook](https://github.com/LibreMiles/libremiles/blob/main/docs/android-release.md) documents that separately.
+- Permanent signing and public production build configuration still need release verification. Publishing the release also triggers the production Supabase workflow. Validate the candidate against separate staging first, and do not announce availability until the public download and backend are verified.
+
+## First implementation: restore manual Add account
+
+1. On Android, route **Add manually** from supported named catalog rows to a prefilled manual editor (program, category and points unit). Keep an explicit custom-program entry. Do not expose iOS-only Connect actions as working Android controls, and do not change the iOS sign-in flow.
+2. Reuse Wallet's existing save rules. A first-time signed-in user with an empty Wallet can add an account, edit balance and expiry, reopen the app with the data intact, and delete the account. Preserve exact-day versus month-only expiry; do not invent a date. Keep the guest sample read-only and clearly labelled.
+3. Add a regression test for named and custom entry from a fresh Android Wallet (an exhaustive modal routing check is preferable to an orphaned CTA). Align Maestro with the actual Android flow. On a physical phone, verify add, relaunch, edit, expiry display and delete; run TalkBack and large-text checks. Record the exact commit, build, device/OS and test backend using the [native release checklist](https://github.com/LibreMiles/libremiles/blob/main/docs/native-release-testing.md).
+4. Do not port partner BrowserPilots to meet the beta date. The Android beta is manual-first. Android partner sign-in and Sync All are outside this beta scope.
 
 ## Launch principles
 
@@ -55,8 +58,7 @@ As checked on 25 December 2026:
   - known limitations and feedback links
 - Production Supabase deployment associated with the published release, verified after deployment.
 - Android build configured with production public values only. No server secrets, service-role keys, loyalty credentials, or private tokens in the APK or release notes.
-- Existing supported programme flows that are ready for beta testing. Current adapter coverage includes Air India, IndiGo, Accor, Marriott, KrisFlyer, Qatar Airways, and Virgin Atlantic, subject to final release verification.
-- Manual account entry as a fallback where available.
+- Manual account entry as the main Android Wallet flow, including named and custom programs, manual balance/expiry updates and ordinary Wallet persistence. Do not list iOS partner sync adapters as Android features.
 - Feedback routes through GitHub Issues or Discussions, Reddit, and Slack.
 - Updated website, GitHub organisation/repository copy, X profile and pinned post, Reddit pinned/community copy, and Slack announcement after the APK is live.
 
@@ -65,14 +67,15 @@ As checked on 25 December 2026:
 - iOS availability or TestFlight.
 - Google Play, F-Droid, or PhonePe Appstore listing.
 - A promise that every loyalty programme or bank-points programme is supported.
-- Automatic background sync promises beyond what is implemented and verified in the release.
+- Android partner sign-in, automatic balance retrieval, Sync All and scheduled sync.
 - Paid promotion.
 
 ## Release readiness checklist
 
 ### Build and signing
 
-- [ ] Add `.github/workflows/release-apk.yml` through an authorised route.
+- [ ] Confirm the release workflow can open the version-bump PR with the authorized release credentials; keep the exact-commit Android smoke requirement for tag/draft.
+- [ ] Build the release-signed APK and checksum from that exact tested commit and attach both to the draft before publishing, following the Android release runbook.
 - [ ] Generate the permanent Android release keystore outside the repository.
 - [ ] Back up the keystore and passwords securely in at least two owner-controlled locations.
 - [ ] Add all four Android signing secrets to the GitHub `production` environment.
@@ -97,7 +100,8 @@ As checked on 25 December 2026:
 - [ ] Verify the SHA-256 checksum.
 - [ ] Install on at least one physical Android device.
 - [ ] Test first launch, guest or sign-in flow, manual account creation, expiry display, settings, and account deletion where applicable.
-- [ ] Test at least one supported programme sync flow using an owner-controlled account, without exposing credentials or unmasked personal data in screenshots or logs.
+- [ ] On a fresh Android Wallet verify named and custom manual add, relaunch, edit, expiry and removal. Device testing must not rely on iOS partner sync or a pre-populated wallet.
+- [ ] Verify [account deletion](https://github.com/LibreMiles/libremiles/pull/64) against staging before onboarding signed-in beta testers.
 - [ ] Test upgrade installation over the previous beta build once a second public build exists.
 - [ ] Confirm error reporting does not include balances, membership IDs, email addresses, passwords, OTPs, tokens, page HTML, screenshots, or raw user IDs.
 - [ ] Confirm the app version shown to users matches the GitHub Release version.
@@ -116,20 +120,17 @@ As checked on 25 December 2026:
 
 ### Phase 1: Release candidate
 
-1. Complete signing, workflow, and production configuration.
-2. Choose the release version. Do not reuse a version that has already been publicly distributed.
-3. Review release notes and known limitations.
-4. Confirm the release will trigger the intended Supabase deployment and APK build.
-5. Publish the GitHub Release.
-6. Wait for the APK workflow and backend deployment to finish. Do not announce during this window.
+1. Restore and test Android manual entry. Complete signing, release workflow access, production build configuration, and staging backend checks.
+2. Choose an unused version. Let the exact merged version commit pass Android smoke; confirm the resulting draft points to it.
+3. Build and attach the signed APK and SHA-256 checksum from that revision. Verify the signature, checksum, clean physical-device install and staged app flows before publication. For the first beta, rehearse upgrade on two consistently signed candidates where practical.
+4. Review release notes and the production backend deploy plan. Deliberately publish the ready draft, which triggers the Supabase deployment. Do not announce during deployment.
 
-### Phase 2: Verification
+### Phase 2: Public verification
 
-1. Open the release page while signed out or in a private browser window.
-2. Download the APK and checksum from the public page.
-3. Verify checksum, install, launch, and complete the smoke tests above.
-4. If verification fails, fix forward with a new patch release. Do not quietly replace a public APK with a different binary under the same version.
-5. Record the verified version, release URL, APK filename, checksum, and verification date in the community metrics log.
+1. Open the release page signed out; download the APK and checksum and verify both.
+2. Install the public binary on a physical device and check onboarding, a fresh manual Wallet and expiry display. Verify production deployment and health with approved test data.
+3. If verification fails, hold the announcement and fix forward with a new patch release. Do not silently replace a public APK under the same version.
+4. Record the verified version, release URL, checksum, device and verification date.
 
 ### Phase 3: Announcement
 
@@ -144,7 +145,7 @@ Publish one coordinated announcement after verification:
 
 Suggested core message:
 
-> LibreMiles Android beta is live. It is a free, open-source, privacy-first wallet for tracking Indian miles, hotel points, and expiries. You log in to each programme yourself; LibreMiles does not store loyalty passwords or read your Gmail. We are looking for 20 Android beta testers to install it, add or sync an account, and tell us what breaks or which programme we should support next.
+> LibreMiles Android beta is live. It is a free, open-source, privacy-first wallet for tracking Indian miles, hotel points, and expiries. The Android beta uses manual entry, so you do not need to sign in to a loyalty programme. We are looking for 20 Android beta testers to install it, add an account, and tell us what breaks or which programme we should support next.
 
 ### Phase 4: First-week feedback loop
 
@@ -161,12 +162,12 @@ The Android launch is successful if, within the first two weeks after announceme
 
 - A public signed APK remains downloadable from GitHub Releases with a matching checksum.
 - At least 20 people download or attempt to install the beta, if download data is available.
-- At least 10 testers open the app and add, manually enter, or sync an account.
+- At least 10 testers open the app and add a manual account.
 - At least 5 pieces of actionable feedback are received, covering bugs, programme requests, confusing flows, or missing expiry information.
 - No unresolved blocker prevents installation, sign-in, basic wallet use, or safe upgrade to the next beta.
 - Public copy accurately distinguishes Android beta availability from future iOS and store availability.
 
-If downloads happen but activation is low, the next problem is onboarding or trust, not more promotion. If activation is good but feedback is low, add a direct in-app or release-notes feedback prompt. If sync failures dominate, prioritise adapter reliability and partner-status visibility before adding new programmes.
+If downloads happen but activation is low, the next problem is onboarding or trust, not more promotion. If activation is good but feedback is low, add a direct in-app or release-notes feedback prompt. If manual onboarding or expiry issues dominate, fix those before expanding beta distribution or taking on new partner work.
 
 ## Risks and mitigations
 
@@ -178,7 +179,7 @@ If downloads happen but activation is low, the next problem is onboarding or tru
 | Release publishes but APK workflow fails | Do not announce until the APK asset is present and verified; fix with a patch release if needed. |
 | Supabase deployment fails or breaks the app | Treat backend deployment as part of launch verification and keep a rollback or fix-forward plan. |
 | Testers share sensitive screenshots | Repeat masked-data guidance in release notes, bug template, Reddit, and Slack. |
-| Programme sync breaks because provider pages change | Set beta expectations, keep manual entry available, collect programme-specific reports, and use partner sync status where available. |
+| Fresh Android Wallet cannot be populated | Make named and custom manual entry release blockers, with a native test on an empty Wallet. Do not substitute demo data, cloud restore or iOS sync. |
 | Launch post is removed by community moderators | Follow subreddit rules, seek permission where required, and rely on owned channels plus helpful participation rather than repeated promotion. |
 | Too many feature requests distract from reliability | Rank requests, publish the ranking, and prioritise install, sign-in, sync, expiry accuracy, and upgrade safety first. |
 
@@ -188,6 +189,7 @@ If downloads happen but activation is low, the next problem is onboarding or tru
 - **Launch label:** Android beta, not full public launch.
 - **Initial audience:** Indian points-and-miles users willing to sideload an APK and give feedback.
 - **Initial tester target:** 20.
+- **Wallet scope:** Manual-first on Android. Named and custom Add manually paths must work. Partner sync remains iOS-only.
 - **Signing:** Permanent release key required before public distribution.
 - **Announcement timing:** Only after public download and install verification.
 - **Later channels:** Reassess F-Droid, PhonePe Appstore, and Google Play after beta feedback and upgrade-path validation.
@@ -195,7 +197,7 @@ If downloads happen but activation is low, the next problem is onboarding or tru
 ## Open questions
 
 - Which exact version will be the first public beta?
-- Which supported programmes are reliable enough to name in launch copy?
+- Which named programs should the beta highlight for manual tracking?
 - Is guest mode sufficient for first use, or is sign-in required for the main beta path?
 - What is the minimum Android version supported by the release build?
 - Should the first announcement ask testers to join Slack, GitHub Discussions, or both?
@@ -204,7 +206,8 @@ If downloads happen but activation is low, the next problem is onboarding or tru
 
 ## Related work
 
-- PR #49: Android APK build and attachment on published GitHub Release.
+- [PR #49](https://github.com/LibreMiles/libremiles/pull/49): Android APK release groundwork.
+- [PR #58](https://github.com/LibreMiles/libremiles/pull/58): manual version bump, exact-commit smoke, tag and draft.
 - `docs/android-release.md`: Android release and signing runbook.
 - LIP-5 Observability: error reporting and status visibility.
 - LIP-6 Testing Strategy: release and regression testing.
