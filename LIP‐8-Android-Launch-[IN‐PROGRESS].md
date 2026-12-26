@@ -3,8 +3,8 @@
 - **Status:** In progress · next implementation priority · beta not published
 - **Created:** 25 December 2026
 - **Owner:** Ashish Patel
-- **Scope:** First public Android beta through GitHub Releases, launch readiness, announcement, tester feedback, and follow-up distribution decisions
-- **Out of scope:** iOS launch, Google Play production launch, paid distribution, and new product features not required for a safe beta
+- **Scope:** Milestone 1 is the manual-first Android beta through GitHub Releases. Milestone 2 brings existing iOS partner sync to Android.
+- **Out of scope:** iOS launch, Google Play production launch, paid distribution, and unrelated product features.
 
 ## Summary
 
@@ -30,12 +30,21 @@ As checked on 25 December 2026:
 - **Release blocker:** the [manual release workflow](https://github.com/LibreMiles/libremiles/pull/58) is on main, but the [last manual dispatch](https://github.com/LibreMiles/libremiles/actions/runs/51771503627) could not push the version-bump branch. No GitHub Release or public APK has been published. The workflow runs smoke on the exact merged version commit and creates a draft only after success. It does **not** build or attach the APK; the [Android release runbook](https://github.com/LibreMiles/libremiles/blob/main/docs/android-release.md) documents that separately.
 - Permanent signing and public production build configuration still need release verification. Publishing the release also triggers the production Supabase workflow. Validate the candidate against separate staging first, and do not announce availability until the public download and backend are verified.
 
-## First implementation: restore manual Add account
+## Milestone 1: Manual-first Android beta
 
 1. On Android, route **Add manually** from supported named catalog rows to a prefilled manual editor (program, category and points unit). Keep an explicit custom-program entry. Do not expose iOS-only Connect actions as working Android controls, and do not change the iOS sign-in flow.
 2. Reuse Wallet's existing save rules. A first-time signed-in user with an empty Wallet can add an account, edit balance and expiry, reopen the app with the data intact, and delete the account. Preserve exact-day versus month-only expiry; do not invent a date. Keep the guest sample read-only and clearly labelled.
 3. Add a regression test for named and custom entry from a fresh Android Wallet (an exhaustive modal routing check is preferable to an orphaned CTA). Align Maestro with the actual Android flow. On a physical phone, verify add, relaunch, edit, expiry display and delete; run TalkBack and large-text checks. Record the exact commit, build, device/OS and test backend using the [native release checklist](https://github.com/LibreMiles/libremiles/blob/main/docs/native-release-testing.md).
-4. Do not port partner BrowserPilots to meet the beta date. The Android beta is manual-first. Android partner sign-in and Sync All are outside this beta scope.
+4. The first beta is manual-first. Milestone 2 does not block its release.
+
+## Milestone 2: Android partner sync parity
+
+**Goal:** Android users can connect and refresh the same supported programmes as iOS users, with the same Wallet behavior. Use the existing React Native flow rather than building a second one. This milestone is planned; it is not included in the first beta.
+
+1. **Port one partner first.** Pick an existing partner with verified permission and run its current React Native WebView flow on a physical Android phone. Reuse the screens, sign-in and Continue flow, parsers, and Wallet write checks. Change only what Android testing shows is platform-specific. The member signs in and completes any verification on the official partner site; LibreMiles does not collect credentials or bypass challenges.
+2. **Handle sessions safely.** Verify sign-in, reconnect and account switching on Android, including how the embedded browser retains and clears sessions. Add Android-specific code only if needed. Do not clear another person's sign-in. A cancelled, failed or mismatched sync must leave the saved balance unchanged. Keep manual entry available.
+3. **Expand to the rest of the iOS catalogue.** Track each supported partner on both platforms. Verify sign-in, refresh, the correct linked membership, and balance, tier and expiry where the partner provides them. Use synthetic fixtures for regressions and member-controlled checks on signed builds for live compatibility. Verify the shared Wallet, Feed, Expiries and Profile flows on both platforms, including Google sign-in, cloud restore, account deletion and accessibility.
+4. **Exit criteria.** Mark partner sync parity complete only when the same supported partner flows pass on both platforms. Document any partner-specific limitation instead of claiming parity early. Keep [LIP-9 Sync All](https://github.com/LibreMiles/libremiles/wiki/LIP%E2%80%909-Sync-All-%5BPROPOSED%5D) separate and build it on the shared single-account flow once that works on both platforms.
 
 ## Launch principles
 
@@ -46,7 +55,7 @@ As checked on 25 December 2026:
 5. **Feedback is the launch metric.** Downloads alone are not success. The launch should produce installs, account-add or sync attempts, bug reports, programme requests, and repeat use.
 6. **Free distribution first.** Keep the beta free and avoid paid store or infrastructure commitments until there is evidence of demand.
 
-## Beta scope
+## First beta scope (Milestone 1)
 
 ### Included
 
@@ -67,7 +76,7 @@ As checked on 25 December 2026:
 - iOS availability or TestFlight.
 - Google Play, F-Droid, or PhonePe Appstore listing.
 - A promise that every loyalty programme or bank-points programme is supported.
-- Android partner sign-in, automatic balance retrieval, Sync All and scheduled sync.
+- Android partner sign-in and automatic balance retrieval (Milestone 2); Sync All and scheduled sync are separate proposals.
 - Paid promotion.
 
 ## Release readiness checklist
